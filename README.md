@@ -26,13 +26,15 @@
 ## 📦 Installation / 安装
 
 ```bash
-pip install prompt-token-optimizer
+pip install "git+https://github.com/PerryLink/Prompt-Token-Optimizer.git"
+# （PyPI 未发布，源码直装）
 ```
 
 Or using Poetry / 或使用 Poetry:
 
 ```bash
-poetry add prompt-token-optimizer
+poetry add git+https://github.com/PerryLink/Prompt-Token-Optimizer.git
+# （PyPI 未发布，源码直装）
 ```
 
 ---
