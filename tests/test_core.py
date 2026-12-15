@@ -104,3 +104,36 @@ def test_optimization_result_fields():
     assert result.mode == OptimizerMode.BALANCED
     assert result.provider == "openai"
     assert result.model == "gpt-4"
+
+
+def test_stopwords_inside_url_are_preserved():
+    optimizer = PromptOptimizer(mode=OptimizerMode.BALANCED)
+    result = optimizer.optimize("Visit https://example.com/the/path for info")
+    assert "https://example.com/the/path" in result.optimized_text
+
+
+def test_stopwords_inside_code_block_are_preserved():
+    optimizer = PromptOptimizer(mode=OptimizerMode.BALANCED)
+    text = "Use this: ```python\nreturn the result\n``` end"
+    result = optimizer.optimize(text)
+    assert "```python\nreturn the result\n```" in result.optimized_text
+
+
+def test_stopwords_inside_quotes_are_preserved():
+    optimizer = PromptOptimizer(mode=OptimizerMode.BALANCED)
+    result = optimizer.optimize('He said "the quick brown fox" to me')
+    assert '"the quick brown fox"' in result.optimized_text
+
+
+def test_stopwords_inside_inline_code_and_email_are_preserved():
+    optimizer = PromptOptimizer(mode=OptimizerMode.BALANCED)
+    result = optimizer.optimize("Call `the_func` or email the@example.com for info")
+    assert "`the_func`" in result.optimized_text
+    assert "the@example.com" in result.optimized_text
+
+
+def test_first_and_last_words_are_preserved_even_with_leading_space():
+    optimizer = PromptOptimizer(mode=OptimizerMode.BALANCED)
+    result = optimizer.optimize("  the cat sat on the mat")
+    assert result.optimized_text.startswith("the")
+    assert result.optimized_text.endswith("mat")

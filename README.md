@@ -45,28 +45,28 @@ poetry add git+https://github.com/PerryLink/Prompt-Token-Optimizer.git
 
 ```bash
 # Read from stdin / 从 stdin 读取
-echo "Please help me to understand this concept carefully" | prompt-token-optimizer
+echo "Please help me to understand this concept carefully" | prompt-token-optimizer optimize
 
 # Read from file / 从文件读取
-prompt-token-optimizer -i input.txt -o output.txt
+prompt-token-optimizer optimize -i input.txt -o output.txt
 
 # Specify optimization mode / 指定优化模式
-prompt-token-optimizer -i prompt.txt -m aggressive
+prompt-token-optimizer optimize -i prompt.txt -m aggressive
 
 # Specify model for token counting / 指定模型（用于 token 计数）
-prompt-token-optimizer -i prompt.txt --model gpt-4 --provider openai
+prompt-token-optimizer optimize -i prompt.txt --model gpt-4 --provider openai
 ```
 
 ### Optimization Modes / 优化模式
 
 - **Conservative** (保守): Remove ~50 most common stopwords / 仅移除 ~50 个最常见停用词
-- **Balanced** (平衡): Remove ~150 stopwords (default) / 移除 ~150 个停用词（默认）
-- **Aggressive** (激进): Remove ~300 stopwords / 移除 ~300 个停用词
+- **Balanced** (平衡): Remove ~140 stopwords (default) / 移除 ~140 个停用词（默认）
+- **Aggressive** (激进): Remove ~420 stopwords / 移除 ~420 个停用词
 
 ### Command Line Options / 命令行选项
 
 ```bash
-prompt-token-optimizer [OPTIONS]
+prompt-token-optimizer optimize [OPTIONS]
 
 Options:
   -i, --input PATH          Input file path (default: stdin) / 输入文件路径（默认从 stdin 读取）
@@ -156,8 +156,6 @@ print(f"Optimized text: {result.optimized_text}")
 
 ```
 prompt-token-optimizer/
-├── .github/
-│   └── workflows/          # CI/CD workflows
 ├── src/
 │   └── prompt_token_optimizer/
 │       ├── __init__.py     # Package initialization

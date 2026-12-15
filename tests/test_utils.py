@@ -76,3 +76,17 @@ def test_extract_emails():
     regions = extract_emails(text)
     assert len(regions) == 1
     assert "test@example.com" in regions[0][2]
+
+
+def test_calculate_cost_uses_longest_model_prefix():
+    assert calculate_cost(1000, "openai", "gpt-4-turbo-preview", "input") == pytest.approx(0.01)
+    assert calculate_cost(
+        1000, "anthropic", "claude-3-5-sonnet-20241022", "input"
+    ) == pytest.approx(0.003)
+    assert calculate_cost(1000, "openai", "gpt-4o", "input") == pytest.approx(0.005)
+
+
+def test_calculate_cost_warns_for_unknown_model():
+    with pytest.warns(UserWarning, match="未知模型"):
+        cost = calculate_cost(1000, "openai", "totally-new-model", "input")
+    assert cost == pytest.approx(0.03)

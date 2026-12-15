@@ -152,60 +152,149 @@ class PromptOptimizer:
         return regions
 
     def _remove_stopwords(self, text: str, protected_regions: List[ProtectedRegion]) -> str:
-        """智能移除停用词"""
-        # 分割成句子
+        """智能移除停用词
+
+        先按保护区域把文本切成受保护/非受保护片段，只在非受保护片段里删除
+        停用词；保护区（URL、代码、引号、邮箱）的内容原样保留。
+        """
+        merged_regions = self._merge_regions(protected_regions)
+
+        # 分割成句子（保留分隔符），同时记录每段在原文中的绝对位置
         sentences = re.split(r'([.!?]+\s+)', text)
         optimized_sentences = []
 
         current_pos = 0
         for sentence in sentences:
+            if not sentence:
+                continue
+            sentence_end = current_pos + len(sentence)
+
             if not sentence.strip():
                 optimized_sentences.append(sentence)
-                current_pos += len(sentence)
+                current_pos = sentence_end
                 continue
 
-            # 检查是否在保护区域内
-            in_protected = any(
-                region.start <= current_pos < region.end
-                for region in protected_regions
+            # 句首/句尾词按“真正的单词 token”判断，避免标点或空白占位
+            alpha_positions = [
+                current_pos + match.start()
+                for match in re.finditer(r'\b\w+\b|\W+', sentence)
+                if match.group().isalpha()
+            ]
+            first_alpha = alpha_positions[0] if alpha_positions else None
+            last_alpha = alpha_positions[-1] if alpha_positions else None
+
+            optimized_sentences.append(
+                self._remove_stopwords_in_segment(
+                    sentence,
+                    current_pos,
+                    merged_regions,
+                    first_alpha,
+                    last_alpha,
+                )
+            )
+            current_pos = sentence_end
+
+        return ''.join(optimized_sentences).strip()
+
+    @staticmethod
+    def _merge_regions(regions: List[ProtectedRegion]) -> List[ProtectedRegion]:
+        """合并重叠/相邻的保护区域，按起始位置排序"""
+        if not regions:
+            return []
+        merged: List[ProtectedRegion] = []
+        for region in sorted(regions, key=lambda item: (item.start, item.end)):
+            if merged and region.start <= merged[-1].end:
+                last = merged[-1]
+                last.end = max(last.end, region.end)
+                last.content = last.content + region.content
+            else:
+                merged.append(
+                    ProtectedRegion(
+                        region.start, region.end, region.content, region.type
+                    )
+                )
+        return merged
+
+    def _remove_stopwords_in_segment(
+        self,
+        segment: str,
+        segment_start: int,
+        regions: List[ProtectedRegion],
+        first_alpha: Optional[int],
+        last_alpha: Optional[int],
+    ) -> str:
+        """在单个句块内保护受保护区域，并只处理其余片段"""
+        segment_end = segment_start + len(segment)
+        output = []
+        cursor = segment_start
+
+        for region in regions:
+            if region.start >= segment_end:
+                break
+            if region.end <= segment_start:
+                continue
+
+            protected_start = max(region.start, segment_start)
+            protected_end = min(region.end, segment_end)
+
+            if protected_start > cursor:
+                output.append(
+                    self._strip_stopwords_from_fragment(
+                        segment[cursor - segment_start:protected_start - segment_start],
+                        cursor,
+                        first_alpha,
+                        last_alpha,
+                    )
+                )
+            output.append(segment[protected_start - segment_start:protected_end - segment_start])
+            cursor = protected_end
+
+        if cursor < segment_end:
+            output.append(
+                self._strip_stopwords_from_fragment(
+                    segment[cursor - segment_start:],
+                    cursor,
+                    first_alpha,
+                    last_alpha,
+                )
             )
 
-            if in_protected:
-                optimized_sentences.append(sentence)
-                current_pos += len(sentence)
+        return ''.join(output)
+
+    def _strip_stopwords_from_fragment(
+        self,
+        fragment: str,
+        fragment_start: int,
+        first_alpha: Optional[int],
+        last_alpha: Optional[int],
+    ) -> str:
+        """从非保护片段中移除停用词"""
+        optimized_words = []
+
+        for match in re.finditer(r'\b\w+\b|\W+', fragment):
+            word = match.group()
+
+            # 保留非单词字符（标点、空格等）
+            if not word.isalpha():
+                optimized_words.append(word)
                 continue
 
-            # 分词并移除停用词
-            words = re.findall(r'\b\w+\b|\W+', sentence)
-            optimized_words = []
+            word_lower = word.lower()
+            absolute_start = fragment_start + match.start()
 
-            for i, word in enumerate(words):
-                word_lower = word.lower()
+            should_preserve = (
+                word_lower in PROTECTED_WORDS  # 保护词
+                or word_lower not in self.stopwords  # 非停用词
+                or absolute_start == first_alpha  # 句首词
+                or absolute_start == last_alpha  # 句尾词
+            )
 
-                # 保留非单词字符（标点、空格等）
-                if not word.strip() or not word.isalpha():
-                    optimized_words.append(word)
-                    continue
+            if should_preserve:
+                optimized_words.append(word)
 
-                # 检查是否应该保留
-                should_preserve = (
-                    word_lower in PROTECTED_WORDS or  # 保护词
-                    word_lower not in self.stopwords or  # 非停用词
-                    i == 0 or  # 句首
-                    i == len(words) - 1  # 句尾
-                )
+        result = ''.join(optimized_words)
 
-                if should_preserve:
-                    optimized_words.append(word)
-
-            optimized_sentences.append(''.join(optimized_words))
-            current_pos += len(sentence)
-
-        # 重建文本
-        result = ''.join(optimized_sentences)
-
-        # 清理多余空格
+        # 清理多余空格（只在非保护片段内）
         result = re.sub(r' +', ' ', result)
         result = re.sub(r' ([.,!?;:])', r'\1', result)
-
-        return result.strip()
+        return result

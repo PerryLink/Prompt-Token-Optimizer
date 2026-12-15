@@ -180,6 +180,10 @@ def optimize(
     except KeyboardInterrupt:
         console.print("\n[yellow]已取消[/yellow]")
         raise typer.Exit(0)
+    except typer.Exit:
+        # typer.Exit 继承自 RuntimeError/Exception，必须原样向上抛，
+        # 否则退出码会被宽泛的 except 改写成 1。
+        raise
     except Exception as e:
         console.print(f"\n[red]错误: {e}[/red]")
         raise typer.Exit(1)

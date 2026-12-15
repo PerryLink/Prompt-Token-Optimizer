@@ -1,5 +1,6 @@
 """工具函数：停用词列表、成本计算、保护区域提取"""
 import re
+import warnings
 from typing import Set, List, Tuple, Dict
 from enum import Enum
 
@@ -106,10 +107,14 @@ AGGRESSIVE_STOPWORDS = BALANCED_STOPWORDS | {
 MODEL_PRICING = {
     "gpt-4": {"input": 30.0, "output": 60.0},
     "gpt-4-turbo": {"input": 10.0, "output": 30.0},
+    "gpt-4o": {"input": 5.0, "output": 15.0},
+    "gpt-4o-mini": {"input": 0.15, "output": 0.6},
     "gpt-3.5-turbo": {"input": 0.5, "output": 1.5},
     "claude-3-opus": {"input": 15.0, "output": 75.0},
     "claude-3-sonnet": {"input": 3.0, "output": 15.0},
     "claude-3-haiku": {"input": 0.25, "output": 1.25},
+    "claude-3-5-sonnet": {"input": 3.0, "output": 15.0},
+    "claude-3-5-haiku": {"input": 0.8, "output": 4.0},
     "claude-opus-4": {"input": 15.0, "output": 75.0},
     "claude-sonnet-4": {"input": 3.0, "output": 15.0},
 }
@@ -130,15 +135,20 @@ def calculate_cost(tokens: int, provider: str, model: str, token_type: str = "in
     """计算 token 成本（美元）"""
     model_key = model.lower()
 
-    # 尝试匹配模型
+    # 精确匹配优先；否则只在“模型名以定价键开头”的键中取最长匹配，
+    # 以正确处理带日期/子版本后缀的模型名（如 gpt-4-turbo-preview）。
     if model_key not in MODEL_PRICING:
-        # 尝试部分匹配
-        for key in MODEL_PRICING:
-            if key in model_key or model_key in key:
-                model_key = key
-                break
+        prefix_matches = [
+            key for key in MODEL_PRICING if model_key.startswith(key)
+        ]
+        if prefix_matches:
+            model_key = max(prefix_matches, key=len)
         else:
-            # 默认使用 gpt-4 定价
+            warnings.warn(
+                f"未知模型 '{model}' 的定价，暂按 gpt-4 价格估算",
+                UserWarning,
+                stacklevel=2,
+            )
             model_key = "gpt-4"
 
     pricing = MODEL_PRICING[model_key]

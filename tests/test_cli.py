@@ -55,6 +55,7 @@ def test_cli_invalid_mode():
 
     assert result.exit_code == 1
     assert "无效的优化模式" in result.stdout
+    assert "错误: 1" not in result.stdout
 
 
 def test_cli_empty_input():
